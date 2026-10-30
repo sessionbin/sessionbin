@@ -30,6 +30,10 @@ class _HighlightRenderer(mistune.HTMLRenderer):
             return "<pre><code>" + mistune.escape(code) + "</code></pre>\n"
         return pygments_highlight(code, lexer, _pygments_formatter)
 
+    # Anyone can upload, so a link in a transcript is the uploader's, not one this site vouches for.
+    def link(self, text: str, url: str, title: str | None = None) -> str:
+        return super().link(text, url, title).replace("<a ", '<a rel="nofollow ugc" ', 1)
+
 
 # mistune's own url plugin stops a bare link on `. , : ; " ' ) ]` but not on `*` or `_`,
 # so `**https://example.com/**` hands its closing delimiter to the href: the link breaks

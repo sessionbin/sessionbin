@@ -11,7 +11,11 @@ from ninja.throttling import AnonRateThrottle
 
 from sessionbin.pastes.forms import UploadForm
 from sessionbin.pastes.models import Paste, hash_token
-from sessionbin.pastes.services import create_paste_from_upload, delete_paste
+from sessionbin.pastes.services import (
+    FutureTimestampError,
+    create_paste_from_upload,
+    delete_paste,
+)
 from sessionbin.security.redact import RedactionError
 from sessionbin.storage.exceptions import NotFoundError
 from sessionbin.storage.factory import get_storage
@@ -21,6 +25,11 @@ logger = logging.getLogger(__name__)
 SCAN_FAILED_MESSAGE = "The secret scan could not finish, so nothing was stored. Please try again."
 
 RATE_LIMITED_MESSAGE = "Too many uploads from your address. Please wait a minute and retry."
+
+FUTURE_TIMESTAMP_MESSAGE = (
+    "This session is dated after the time of upload, so nothing was stored. "
+    "Check the clock on the computer that recorded it."
+)
 
 upload_throttle = AnonRateThrottle(settings.SESSIONBIN["UPLOAD_RATE"])
 
@@ -61,7 +70,7 @@ def view_paste(request, slug: str):
     except NotFoundError:
         raise Http404
     og_description = build_og_description(paste)
-    return render(
+    response = render(
         request,
         "pastes/paste.html",
         {
@@ -70,6 +79,10 @@ def view_paste(request, slug: str):
             "og_description": og_description,
         },
     )
+    # Pastes are anonymous uploads, so search engines get none of them. Link previews
+    # read the OpenGraph tags and are unaffected.
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @require_GET
@@ -86,6 +99,7 @@ def raw_paste(request, slug: str):
     response = HttpResponse(data, content_type="application/jsonl")
     response["Content-Encoding"] = "gzip"
     response["Content-Disposition"] = f'attachment; filename="{slug}.jsonl"'
+    response["X-Robots-Tag"] = "noindex"
     return response
 
 
@@ -107,6 +121,9 @@ def upload_view(request):
             except RedactionError:
                 logger.exception("secret scan failed")
                 form.add_error(None, SCAN_FAILED_MESSAGE)
+            except FutureTimestampError:
+                logger.warning("rejected an upload dated in the future")
+                form.add_error(None, FUTURE_TIMESTAMP_MESSAGE)
             else:
                 return redirect(f"{paste.url}manage/?token={delete_token}")
     return render(request, "pastes/landing.html", {"form": form}, status=status)

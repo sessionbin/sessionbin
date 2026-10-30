@@ -10,12 +10,20 @@ from ninja.throttling import AnonRateThrottle
 
 from sessionbin.adapters import ADAPTERS
 from sessionbin.pastes.models import Paste, hash_token
-from sessionbin.pastes.services import create_paste_from_upload, delete_paste
+from sessionbin.pastes.services import (
+    FutureTimestampError,
+    create_paste_from_upload,
+    delete_paste,
+)
 from sessionbin.security.redact import RedactionError
 
 logger = logging.getLogger(__name__)
 
 router = Router()
+
+FUTURE_TIMESTAMP_MESSAGE = (
+    "session is dated after the upload; check the clock of the machine that recorded it"
+)
 
 
 @router.post("/upload", throttle=[AnonRateThrottle(settings.SESSIONBIN["UPLOAD_RATE"])])
@@ -45,6 +53,9 @@ def upload(
     except RedactionError:
         logger.exception("secret scan failed")
         return JsonResponse({"error": "secret scan failed, nothing was stored"}, status=503)
+    except FutureTimestampError:
+        logger.warning("rejected an upload dated in the future")
+        return JsonResponse({"error": FUTURE_TIMESTAMP_MESSAGE}, status=400)
     return {
         "slug": paste.slug,
         "url": request.build_absolute_uri(paste.url),

@@ -1,4 +1,5 @@
 import hashlib
+from datetime import timedelta
 
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -6,8 +7,29 @@ from django.utils.crypto import get_random_string
 from sessionbin.adapters import parse as adapter_parse
 from sessionbin.pastes.models import DELETE_TOKEN_LENGTH, Paste, hash_token
 from sessionbin.pastes.render import RENDERER_VERSION, render
+from sessionbin.schema.types import Session
 from sessionbin.security.redact import redact_secrets
 from sessionbin.storage.factory import get_storage
+
+# Room for the uploader's clock to run ahead. Hand-written spam sessions have been dated
+# four to sixteen minutes past their own upload.
+FUTURE_TOLERANCE = timedelta(minutes=2)
+
+
+class FutureTimestampError(ValueError):
+    pass
+
+
+def check_not_future(session: Session) -> None:
+    """Reject a session dated after its own upload, which no real recording can be.
+
+    A timestamp without an offset is skipped rather than guessed at.
+    """
+    limit = timezone.now() + FUTURE_TOLERANCE
+    for turn in session.turns:
+        for stamp in (turn.timestamp, turn.ended_at):
+            if stamp and stamp.tzinfo and stamp > limit:
+                raise FutureTimestampError
 
 
 def create_paste_from_upload(
@@ -18,6 +40,7 @@ def create_paste_from_upload(
 ) -> tuple[Paste, str]:
     redacted = redact_secrets(raw)
     session, adapter_version = adapter_parse(redacted, harness=harness)
+    check_not_future(session)
     html = render(session)
 
     token = get_random_string(DELETE_TOKEN_LENGTH)

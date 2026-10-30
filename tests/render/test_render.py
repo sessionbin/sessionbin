@@ -287,7 +287,7 @@ class TestRenderMarkdown:
 class TestAutolinks:
     def test_bare_url_is_linked(self):
         result = render_markdown("see http://example.com/ for more")
-        assert '<a href="http://example.com/">http://example.com/</a>' in result
+        assert '<a rel="nofollow ugc" href="http://example.com/">http://example.com/</a>' in result
 
     def test_emphasis_around_a_bare_url_still_pairs(self):
         """The delimiter must not end up inside the href.
@@ -297,12 +297,18 @@ class TestAutolinks:
         picked up two asterisks.
         """
         result = render_markdown("Running at **http://example.com/**, live")
-        assert '<strong><a href="http://example.com/">http://example.com/</a></strong>' in result
+        assert (
+            '<strong><a rel="nofollow ugc" href="http://example.com/">http://example.com/</a></strong>'
+            in result
+        )
         assert "**" not in result
 
     def test_underscore_emphasis_around_a_bare_url_still_pairs(self):
         result = render_markdown("__http://example.com/__")
-        assert '<strong><a href="http://example.com/">http://example.com/</a></strong>' in result
+        assert (
+            '<strong><a rel="nofollow ugc" href="http://example.com/">http://example.com/</a></strong>'
+            in result
+        )
 
     def test_underscore_inside_a_url_is_kept(self):
         result = render_markdown("https://en.wikipedia.org/wiki/Foo_bar and on")
@@ -311,6 +317,17 @@ class TestAutolinks:
     def test_sentence_punctuation_stays_out_of_the_href(self):
         result = render_markdown("Go to http://example.com/a.")
         assert 'href="http://example.com/a"' in result
+
+
+class TestLinksCarryNoEndorsement:
+    def test_markdown_link_is_nofollow(self):
+        result = render_markdown("[a casino](https://example.com/)")
+        assert '<a rel="nofollow ugc" href="https://example.com/">a casino</a>' in result
+
+    def test_titled_link_is_nofollow(self):
+        result = render_markdown('[a casino](https://example.com/ "Best odds")')
+        assert result.count('rel="nofollow ugc"') == 1
+        assert 'title="Best odds"' in result
 
 
 class TestBuildRows:

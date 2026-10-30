@@ -1,4 +1,5 @@
 import gzip
+from datetime import UTC, datetime
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -120,6 +121,14 @@ class TestViewPaste:
         resp = client.get(f"/p/{paste.slug}/")
         assert "max-age=86400" in resp["Cache-Control"]
 
+    def test_kept_out_of_search_engines(self, client, fixture_bytes):
+        paste, _ = create_paste_from_upload(raw=fixture_bytes, uploader_ip=None)
+        resp = client.get(f"/p/{paste.slug}/")
+        assert resp["X-Robots-Tag"] == "noindex"
+
+    def test_landing_page_stays_indexable(self, client):
+        assert "X-Robots-Tag" not in client.get("/")
+
     def test_nonexistent_slug_returns_404(self, client):
         resp = client.get("/p/nonexistent/")
         assert resp.status_code == 404
@@ -141,6 +150,7 @@ class TestRawPaste:
         assert resp["Content-Type"] == "application/jsonl"
         assert resp["Content-Encoding"] == "gzip"
         assert resp["Content-Disposition"] == f'attachment; filename="{paste.slug}.jsonl"'
+        assert resp["X-Robots-Tag"] == "noindex"
         assert "max-age=86400" in resp["Cache-Control"]
 
     def test_content_matches_original(self, client, fixture_bytes):
@@ -409,3 +419,24 @@ class TestEndToEndDelete:
 
 def as_upload(data: bytes, name: str = "session.jsonl"):
     return SimpleUploadedFile(name, data, content_type="application/octet-stream")
+
+
+@pytest.mark.django_db
+class TestFutureDatedUpload:
+    """The fixture is from 2026-01-20, so an upload "before" then is one it postdates."""
+
+    @pytest.fixture(autouse=True)
+    def clock_before_fixture(self, monkeypatch):
+        monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 1, 20, 9, 0, tzinfo=UTC))
+
+    def test_api_rejects_with_400(self, client, fixture_bytes):
+        resp = client.post("/api/upload", {"file": as_upload(fixture_bytes)})
+        assert resp.status_code == 400
+        assert "dated after the upload" in resp.json()["error"]
+        assert Paste.objects.count() == 0
+
+    def test_web_form_shows_why(self, client, fixture_bytes):
+        resp = client.post("/", {"file": as_upload(fixture_bytes)})
+        assert resp.status_code == 200
+        assert "dated after the time of upload" in resp.content.decode()
+        assert Paste.objects.count() == 0
