@@ -4,7 +4,7 @@
 # Build and run from the repo root:
 #   podman build -t sessionbin-dev -f dev/Containerfile dev/
 #   podman run --rm -it -p 8000:8000 -v "$PWD":/repo:Z --name sessionbin-dev sessionbin-dev
-FROM quay.io/fedora/fedora:44
+FROM quay.io/fedora/fedora:45
 
 # python3.14 is the backend's version (.python-version), named because Fedora's default moves
 # with the base image; python3.13 backs the CLI's tox envs. gitleaks is a hard runtime
