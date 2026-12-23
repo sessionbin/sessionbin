@@ -20,7 +20,7 @@ jobs:
       - name: Install toolchain
         run: |
           dnf install -y --setopt=install_weak_deps=False \
-            python3 python3.13 python-unversioned-command gitleaks tox git
+            python3 python3.13 python-unversioned-command gitleaks tox uv git
           dnf clean all
 
       - uses: actions/checkout@v5
