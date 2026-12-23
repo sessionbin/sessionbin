@@ -51,6 +51,12 @@ class TestParse:
             "permission-mode",
             "atis-latch",
             "cost-state",
+            "api-request",
+            "api-request-blob",
+            "api-request-route",
+            "api-request-shape",
+            "call-started",
+            "tools-used",
         ]
         lines = [{"type": t} for t in skipped]
         raw = jsonl(*lines)

@@ -22,6 +22,7 @@ SKIPPED_LINE_TYPES = frozenset(
         "world_state",
         "compacted",
         "inter_agent_communication_metadata",
+        "token_usage_record",
     }
 )
 

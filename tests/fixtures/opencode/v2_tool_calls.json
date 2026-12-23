@@ -1,0 +1,275 @@
+{
+  "info": {
+    "id": "ses_d5d073ffcffebsXcnKoTVMHcd4",
+    "projectID": "63fb4fe4a44cc8cd11f5360caa669efdab059aa4",
+    "model": {
+      "id": "glimmer15",
+      "providerID": "mango",
+      "variant": "default"
+    },
+    "cost": 0,
+    "tokens": {
+      "input": 7148,
+      "output": 761,
+      "reasoning": 0,
+      "cache": {
+        "read": 13276,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1798030540811,
+      "updated": 1798030577435,
+      "busy": 1798030541113,
+      "idle": 1798030577438
+    },
+    "title": "Running hello.py and reading missing.txt",
+    "location": {
+      "directory": "/home/alice/demo"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_2a2f8c010001BIlJqaQe1Z8q4T",
+      "time": {
+        "created": 1798030541122
+      },
+      "text": "Write hello.py that prints 2+2, run it with python3 in the shell, then read a file named missing.txt (it does not exist). Finally tell me both results in one sentence with a **bold** word.",
+      "files": [],
+      "type": "user"
+    },
+    {
+      "id": "msg_2a2f8c14b0015DrZ7SZWpkndDr",
+      "time": {
+        "created": 1798030541133,
+        "firstToken": 1798030565999,
+        "streamed": 1798030567689,
+        "completed": 1798030567709
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "glimmer15",
+        "providerID": "mango",
+        "variant": "default"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "Write hello.py prints 2+2, run it with python3, then read missing.txt (does not exist). Finally tell both results in one sentence with bold word.\n\nNeed do actions.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1798030566001,
+            "completed": 1798030567685
+          }
+        },
+        {
+          "type": "text",
+          "text": "Writing `hello.py`, running it, then checking for `missing.txt` \u2014 then I'll report both in one sentence."
+        },
+        {
+          "type": "tool",
+          "id": "c9xB7lqzkT2CkyD4l3bkh7D9vsKUPQW8",
+          "name": "write",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "hello.py",
+              "content": "print(2 + 2)\n"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Created file successfully: hello.py"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798030567152,
+            "ran": 1798030567687,
+            "completed": 1798030567692
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "d42dfd1a3046ecee1c32880cf6de0f538e24ebc0",
+        "end": "b7cbae3c4e582fe1ff917dbfef98f01fd97e1511",
+        "files": [
+          "hello.py"
+        ]
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 6437,
+        "output": 140,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2a2f92924001Ug3z8nQE5WrVQe",
+      "time": {
+        "created": 1798030567718,
+        "firstToken": 1798030571835,
+        "streamed": 1798030572933,
+        "completed": 1798030573030
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "glimmer15",
+        "providerID": "mango",
+        "variant": "default"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "Run python3",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1798030571836,
+            "completed": 1798030572928
+          }
+        },
+        {
+          "type": "tool",
+          "id": "kRYRqAH3BbY3dYggqqMs6Dsnw1xvvrsq",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "python3 hello.py"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "4\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1798030572101,
+            "ran": 1798030572930,
+            "completed": 1798030573025
+          }
+        },
+        {
+          "type": "tool",
+          "id": "JXeVXjejSi4ZPIbnqz2ZPGnWBwXvBJHn",
+          "name": "read",
+          "executed": false,
+          "state": {
+            "status": "error",
+            "input": {
+              "path": "missing.txt"
+            },
+            "error": {
+              "type": "tool.execution",
+              "message": "File not found: missing.txt"
+            }
+          },
+          "time": {
+            "created": 1798030572606,
+            "ran": 1798030572932,
+            "completed": 1798030572936
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "b7cbae3c4e582fe1ff917dbfef98f01fd97e1511",
+        "end": "b7cbae3c4e582fe1ff917dbfef98f01fd97e1511",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 26,
+        "output": 99,
+        "reasoning": 0,
+        "cache": {
+          "read": 6576,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2a2f93dec001LIjyhXyIKc6fM6",
+      "time": {
+        "created": 1798030573038,
+        "firstToken": 1798030575565,
+        "streamed": 1798030577430,
+        "completed": 1798030577435
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "glimmer15",
+        "providerID": "mango",
+        "variant": "default"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "Need finally tell both results in one sentence with bold word.\n\nOne sentence: e.g. \"Running `hello.py` printed **4**, and reading `missing.txt` failed because the file does not exist.\"\n\nThat's one sentence, bold word 4 ? Bold word requirement: **bold** word. **4** counts? Safer bold a word: **printed** etc.\n\nSentence: \"Running `hello.py` **printed** 4, and reading `missing.txt` failed because the file does not exist.\"\n\nThat's one sentence.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1798030575566,
+            "completed": 1798030577428
+          }
+        },
+        {
+          "type": "text",
+          "text": "Running `hello.py` **printed** 4, and reading `missing.txt` failed because the file does not exist."
+        }
+      ],
+      "snapshot": {
+        "start": "b7cbae3c4e582fe1ff917dbfef98f01fd97e1511",
+        "end": "b7cbae3c4e582fe1ff917dbfef98f01fd97e1511",
+        "files": []
+      },
+      "finish": "stop",
+      "rawFinish": "stop",
+      "cost": 0,
+      "tokens": {
+        "input": 57,
+        "output": 143,
+        "reasoning": 0,
+        "cache": {
+          "read": 6700,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2a2f94f1e0011dyMsg6UMa8Wge",
+      "time": {
+        "created": 1798030577438
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}

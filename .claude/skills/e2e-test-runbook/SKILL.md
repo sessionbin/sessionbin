@@ -63,7 +63,7 @@ Work through each section in order. Record pass/fail for every check. Stop and r
          Claude Code selected by default, the other three panels hidden
    - [ ] The selected panel names where that harness keeps its sessions and gives three
          ways to upload the same file: `sessionbin`, `curl`, and `HTTPie`. OpenCode leads
-         with its `opencode export` step, shared by all three
+         with its `opencode session export` step, shared by all three
    - [ ] Navbar has "sessionbin" link, GitHub link, and theme toggle button
    - [ ] No console errors besides favicon 404
 

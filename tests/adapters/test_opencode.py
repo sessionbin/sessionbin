@@ -292,6 +292,7 @@ class TestFixtureSmoke:
             "basic_addition.json",
             "git_origin_change.json",
             "agents_md_symlink.json",
+            "v2_tool_calls.json",
         ]
     )
     def session(self, request, opencode_fixtures_dir):
@@ -322,3 +323,75 @@ class TestFixtureSmoke:
     def test_block_types_present(self, session):
         kinds = Counter(b.kind for t in session.turns for b in t.blocks)
         assert kinds["text"] > 0
+
+
+def v2_msg(msg_type, msg_id="msg_1", created=1700000000000, **fields):
+    return {"id": msg_id, "type": msg_type, "time": {"created": created}, **fields}
+
+
+def v2_assistant(content, model="m1", **fields):
+    return v2_msg("assistant", model={"id": model, "providerID": "p"}, content=content, **fields)
+
+
+class TestVersion2:
+    """OpenCode 2 exports flat messages, with no `info`, `parts`, or `parentID`."""
+
+    def test_real_session(self, opencode_fixtures_dir, caplog):
+        session = parse((opencode_fixtures_dir / "v2_tool_calls.json").read_bytes())
+        user, assistant = session.turns
+        assert user.blocks[0].text.startswith("Write hello.py")
+        assert session.models == ["glimmer15"]
+        calls = [b.tool_name for b in assistant.blocks if b.kind == "tool_use"]
+        assert calls == ["write", "shell", "read"]
+        results = [(b.tool_output, b.is_error) for b in assistant.blocks if b.kind == "tool_result"]
+        assert results == [
+            ("Created file successfully: hello.py", False),
+            ("4\n", False),
+            ("File not found: missing.txt", True),
+        ]
+        assert assistant.blocks[-1].text.startswith("Running `hello.py`")
+        assert assistant.ended_at == parse_millis(1798030577435)
+        assert not caplog.text
+
+    def test_bookkeeping_is_skipped_quietly(self, caplog):
+        kinds = [
+            "agent-switched",
+            "model-switched",
+            "location-switched",
+            "synthetic",
+            "system",
+            "skill",
+            "compaction",
+            "idle",
+        ]
+        session = parse(export(messages=[v2_msg(k, text="hidden") for k in kinds]))
+        assert session.turns == []
+        assert not caplog.text
+
+    def test_unknown_type_warns(self, caplog):
+        assert parse(export(messages=[v2_msg("mystery")])).turns == []
+        assert "unknown message type 'mystery'" in caplog.text
+
+    def test_shell_command_is_the_users(self):
+        shell = v2_msg("shell", command="ls", status="exited", exit=2, output={"output": "oops\n"})
+        (turn,) = parse(export(messages=[shell])).turns
+        assert turn.role == "user"
+        assert turn.blocks[0].text == "Ran `ls`\n```\noops\n```\n\nCommand exited with code 2"
+
+    def test_model_change_starts_a_new_turn(self):
+        text = [{"type": "text", "text": "hi"}]
+        session = parse(export(messages=[v2_assistant(text), v2_assistant(text, model="m2")]))
+        assert [t.model for t in session.turns] == ["m1", "m2"]
+
+    def test_unfinished_tool_call_has_no_result(self):
+        tool = {"type": "tool", "id": "c", "name": "write"}
+        streaming = {**tool, "state": {"status": "streaming", "input": '{"path": "a'}}
+        running = {**tool, "state": {"status": "running", "input": {"path": "a"}}}
+        (turn,) = parse(export(messages=[v2_assistant([streaming, running])])).turns
+        assert [b.kind for b in turn.blocks] == ["tool_use", "tool_use"]
+        assert turn.blocks[0].tool_input_text == '{"path": "a'
+        assert turn.blocks[1].tool_input == {"path": "a"}
+
+    def test_assistant_error_without_content_is_skipped(self):
+        failed = v2_assistant([], error={"type": "provider", "message": "overloaded"})
+        assert parse(export(messages=[failed])).turns == []

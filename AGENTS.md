@@ -173,9 +173,14 @@ Rules shared by every adapter:
 - Local models through Pi can emit the same tool call id twice in one message; the
   result attachment pairs the copies up in order.
 
-### OpenCode (single JSON doc, from `opencode export`)
+### OpenCode (single JSON doc, from `opencode session export`)
 
 - Sessions live in a SQLite database, not as files; the CLI shells out to export one.
-- **Several assistant messages share one `parentID` and are merged into a single turn.**
+- Version 2 has its own document shape, read by `parse_v2_messages`, and its own command and
+  database table. Version 1 exports still parse. OpenCode's
+  `packages/schema/src/session-message.ts` lists every version 2 message type.
+- Version 2 has no `parentID`: consecutive assistant messages from one model are one turn.
+- **In version 1, several assistant messages share one `parentID` and are merged into a single
+  turn.**
   The turn ends at the last merged message's completion time, which is why
   `Turn.ended_at` exists.

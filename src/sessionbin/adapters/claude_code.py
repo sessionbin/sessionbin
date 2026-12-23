@@ -45,6 +45,12 @@ def parse(raw: bytes) -> Session:
                 "pr-link",
                 "frame-link",
                 "ai-title",
+                "api-request",
+                "api-request-blob",
+                "api-request-route",
+                "api-request-shape",
+                "call-started",
+                "tools-used",
             ):
                 logger.warning("skipping unknown type %r on line %d", msg_type, lineno)
             continue

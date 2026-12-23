@@ -101,6 +101,10 @@ def parse_message(message: dict, lineno: int) -> tuple[Role, list[Block]] | None
     if role == "custom":
         return parse_custom(message, lineno)
 
+    # Pi's own prompt and tool list.
+    if role == "system":
+        return None
+
     logger.warning("skipping unknown role %r on line %d", role, lineno)
     return None
 
