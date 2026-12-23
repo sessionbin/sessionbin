@@ -2,7 +2,7 @@
 #
 # Build from the repo root:
 #   podman build -t sessionbin -f deploy/Containerfile .
-FROM quay.io/fedora/fedora:44
+FROM quay.io/fedora/fedora:45
 
 RUN dnf install -y --setopt=install_weak_deps=False python3 gitleaks sqlite \
     && dnf clean all
