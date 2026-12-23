@@ -15,7 +15,7 @@ if set. Sub-agent rollouts (reviews, spawned agents) are skipped.
 
 **OpenCode** sessions live in a local SQLite database rather than as files
 (`~/.local/share/opencode/opencode.db`, following `$XDG_DATA_HOME` and `$OPENCODE_DB`), so
-uploading one shells out to `opencode export`. The `opencode` binary must be on your `PATH`
+uploading one shells out to `opencode session export` (`opencode export` before OpenCode 2). The `opencode` binary must be on your `PATH`
 (or at `~/.opencode/bin/opencode`).
 
 ## Installation

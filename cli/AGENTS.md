@@ -23,7 +23,8 @@ console script is what they actually invoke.
 - **Server URL resolution has a fixed priority:** `--server` flag > `SESSIONBIN_URL` env
   var > config file > interactive prompt.
 - **OpenCode uploads shell out to the `opencode` binary.** Sessions live in a SQLite DB,
-  not as files, so `upload` runs `opencode export <id>` to get JSON. The binary must be
+  not as files, so `upload` runs `opencode session export <id>` to get JSON, or
+  `opencode export <id>` before version 2. The binary must be
   on `PATH` (or at `~/.opencode/bin/opencode`), otherwise OpenCode uploads fail even
   though discovery succeeded.
 - **Codex sessions are plain files** under `~/.codex/sessions/`, uploaded as-is like Claude

@@ -431,3 +431,24 @@ def test_pi_skips_files_without_session_header(tmp_path, monkeypatch):
 def test_pi_missing_dir(tmp_path, monkeypatch):
     monkeypatch.setattr("sessionbin_cli.detect.PI_SESSIONS_DIR", tmp_path / "nonexistent")
     assert find_pi_sessions() == []
+
+
+def test_opencode_2_lists_top_level_sessions_only(tmp_path, monkeypatch):
+    """The old table is still there after an upgrade, and must not be the one read."""
+    db_path = tmp_path / "opencode.db"
+    conn = create_opencode_db(db_path)
+    conn.execute(
+        "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, title TEXT, directory TEXT,"
+        " time_updated INTEGER, time_archived INTEGER, project_id TEXT, parent_id TEXT)"
+    )
+    conn.execute("INSERT INTO project VALUES ('proj1', '/home/user/repos/myapp')")
+    conn.execute("INSERT INTO session VALUES ('ses_old', 'Old', '/x', 1, NULL, 'proj1')")
+    conn.executemany(
+        "INSERT INTO session_v2 VALUES (?, 'T', '/home/user/repos/myapp', 2, ?, 'proj1', ?)",
+        [("ses_new", None, None), ("ses_child", None, "ses_new"), ("ses_archived", 3, None)],
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr("sessionbin_cli.detect.OPENCODE_DB_PATH", db_path)
+
+    assert [s.session_id for s in find_opencode_sessions()] == ["ses_new"]

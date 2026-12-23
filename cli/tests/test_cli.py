@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 import tomllib
 from click.testing import CliRunner
 
@@ -226,6 +227,17 @@ class TestDeleteCommand:
         mock_client_cls.assert_called_once_with("https://new.example.com")
 
 
+def with_version(run_export, version="opencode v2.6.7"):
+    """A subprocess.run that answers `opencode --version` and leaves the export to the test."""
+
+    def run(cmd, **kwargs):
+        if cmd[1:] == ["--version"]:
+            return subprocess.CompletedProcess(cmd, returncode=0, stdout=version)
+        return run_export(cmd, **kwargs)
+
+    return run
+
+
 class TestOpenCodeUpload:
     def _make_session(self, tmp_path):
         return SessionInfo(
@@ -239,11 +251,16 @@ class TestOpenCodeUpload:
             harness="opencode",
         )
 
-    def test_upload_opencode_session(self, tmp_path):
+    @pytest.mark.parametrize(
+        "version, subcommand",
+        [("1.15.0", ["export"]), ("opencode v2.6.7", ["session", "export"])],
+    )
+    def test_upload_opencode_session(self, tmp_path, version, subcommand):
         session = self._make_session(tmp_path)
         export_json = b'{"info": {}, "messages": []}'
 
         def fake_run(cmd, *, stdout, stderr, cwd, timeout):
+            assert cmd == ["opencode", *subcommand, "ses_abc123"]
             stdout.write(export_json.decode())
             return subprocess.CompletedProcess(cmd, returncode=0, stderr=b"")
 
@@ -253,7 +270,7 @@ class TestOpenCodeUpload:
             patch("sessionbin_cli.cli.SessionbinClient") as mock_client_cls,
             patch("sessionbin_cli.cli.session_save"),
             patch("shutil.which", return_value="opencode"),
-            patch("subprocess.run", side_effect=fake_run),
+            patch("subprocess.run", side_effect=with_version(fake_run, version)),
         ):
             mock_client_cls.return_value.upload.return_value = {
                 "slug": "oc1",
@@ -277,7 +294,7 @@ class TestOpenCodeUpload:
         with (
             patch("sessionbin_cli.cli.most_recent", return_value=session),
             patch("shutil.which", return_value="opencode"),
-            patch("subprocess.run", side_effect=fake_run),
+            patch("subprocess.run", side_effect=with_version(fake_run)),
         ):
             result = CliRunner().invoke(cli, ["upload", "--latest", "-y"])
 
@@ -300,7 +317,7 @@ class TestOpenCodeUpload:
         with (
             patch("sessionbin_cli.cli.most_recent", return_value=session),
             patch("shutil.which", return_value="opencode"),
-            patch("subprocess.run", side_effect=fake_run),
+            patch("subprocess.run", side_effect=with_version(fake_run)),
             patch("sessionbin_cli.cli.tempfile.mkstemp", side_effect=tracking_mkstemp),
         ):
             result = CliRunner().invoke(cli, ["upload", "--latest", "-y"])

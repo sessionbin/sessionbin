@@ -118,11 +118,19 @@ def find_opencode_sessions() -> list[SessionInfo]:
     except sqlite3.OperationalError:
         return []
     try:
+        # OpenCode 2 renamed the table, and an upgraded database can still hold the old one.
+        # Its child sessions are sub-agents, pieces of another session, so they are not listed.
+        version_2 = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'"
+        ).fetchone()
+        table, top_level = (
+            ("session_v2", " AND s.parent_id IS NULL") if version_2 else ("session", "")
+        )
         rows = conn.execute(
             "SELECT s.id, s.title, s.directory, s.time_updated, p.worktree "
-            "FROM session s "
+            f"FROM {table} s "
             "JOIN project p ON s.project_id = p.id "
-            "WHERE s.time_archived IS NULL"
+            f"WHERE s.time_archived IS NULL{top_level}"
         ).fetchall()
     except sqlite3.OperationalError:
         return []

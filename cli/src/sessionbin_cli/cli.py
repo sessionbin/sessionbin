@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -192,6 +193,15 @@ def upload(path: str | None, server: str | None, latest: bool, yes: bool, show_a
     click.secho(f"Manage: {manage_url}", fg="green")
 
 
+def opencode_export_command(binary: str) -> list[str]:
+    """OpenCode 2 moved `export` under `session`, without an alias."""
+    proc = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=30)
+    match = re.search(r"(\d+)\.", proc.stdout)
+    if match and int(match[1]) < 2:
+        return [binary, "export"]
+    return [binary, "session", "export"]
+
+
 def export_opencode_session(session: SessionInfo) -> tuple[bytes, str]:
     binary = shutil.which("opencode")
     if binary is None:
@@ -212,7 +222,7 @@ def export_opencode_session(session: SessionInfo) -> tuple[bytes, str]:
     try:
         with open(tmp_fd, "w") as out:
             proc = subprocess.run(
-                [binary, "export", session.session_id],
+                [*opencode_export_command(binary), session.session_id],
                 stdout=out,
                 stderr=subprocess.PIPE,
                 cwd=session.worktree,
