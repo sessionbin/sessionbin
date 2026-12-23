@@ -1,9 +1,34 @@
 version: 2
 updates:
+  # Routine bumps share one PR per ecosystem. One each reached the default limit of five
+  # open PRs, after which Django's security releases could not get one.
   - package-ecosystem: "uv"
-    directory: "/"
+    directories:
+      - "/"
+      - "/cli"
     schedule:
       interval: "weekly"
     # Wait for a release to settle before opening a PR for it.
     cooldown:
       default-days: 3
+    groups:
+      python:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Base images, in deploy/ and dev/.
+  - package-ecosystem: "docker"
+    directories:
+      - "/deploy"
+      - "/dev"
+    schedule:
+      interval: "weekly"
