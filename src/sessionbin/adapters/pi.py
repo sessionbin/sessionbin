@@ -1,7 +1,15 @@
 import json
 import logging
 
-from sessionbin.adapters.common import attach_results, find_call_turn, parse_timestamp, strip_ansi
+from sessionbin.adapters.common import (
+    attach_results,
+    dump_record,
+    find_call_turn,
+    join_records,
+    parse_timestamp,
+    pick,
+    strip_ansi,
+)
 from sessionbin.schema.types import Block, Role, Session, Turn
 
 ADAPTER_VERSION = 2
@@ -10,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 SKIPPED_ENTRY_TYPES = frozenset(
     {
-        "session",
         "model_change",
         "thinking_level_change",
         "session_info",
@@ -25,6 +32,7 @@ SKIPPED_ENTRY_TYPES = frozenset(
 def parse(raw: bytes) -> Session:
     session = Session(harness="pi")
     turns: list[Turn] = []
+    shown: list[bytes] = []
 
     for lineno, line in enumerate(raw.splitlines(), start=1):
         line = line.strip()
@@ -37,6 +45,11 @@ def parse(raw: bytes) -> Session:
             continue
 
         entry_type = obj.get("type")
+
+        # Auto-detection needs the header, but not the working directory in it.
+        if entry_type == "session":
+            shown.append(dump_record(pick(obj, "type", "version", "id", "timestamp")))
+            continue
 
         model = None
         if entry_type == "custom_message":
@@ -54,6 +67,7 @@ def parse(raw: bytes) -> Session:
             continue
         if parsed is None:
             continue
+        shown.append(line)
         role, blocks = parsed
         if call_turn := find_call_turn(turns, blocks):
             attach_results(call_turn, blocks)
@@ -69,6 +83,7 @@ def parse(raw: bytes) -> Session:
         )
 
     session.turns = turns
+    session.raw = join_records(shown)
     return session
 
 

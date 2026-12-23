@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime, timezone
 
-from sessionbin.adapters.common import strip_ansi
+from sessionbin.adapters.common import dump_record, pick, strip_ansi
 from sessionbin.schema.types import Block, Session, Turn
 
 ADAPTER_VERSION = 3
@@ -32,11 +32,13 @@ def parse_doc(doc: dict) -> Session:
     session = Session(harness="opencode")
 
     turns: list[Turn] = []
+    shown: list[dict] = []
     messages = doc.get("messages", [])
 
     # Version 1 wraps every message in `info` and `parts`; version 2 puts `type` on top.
     if any("type" in msg for msg in messages):
-        session.turns = parse_v2_messages(messages)
+        session.turns, shown = parse_v2_messages(messages)
+        session.raw = dump_doc(doc, shown)
         return session
 
     user_msg_ids: dict[str, int] = {}
@@ -58,7 +60,11 @@ def parse_doc(doc: dict) -> Session:
         timestamp = parse_millis(time_info.get("created"))
         completed = parse_millis(time_info.get("completed"))
 
+        # What this loop reads, leaving out the likes of `system` and `path`.
+        kept = pick(msg_info, "id", "role", "parentID", "modelID", "time")
+
         if role == "user":
+            shown.append({"info": kept, "parts": parts})
             blocks = parse_parts(parts)
             turn = Turn(
                 index=len(turns),
@@ -75,6 +81,7 @@ def parse_doc(doc: dict) -> Session:
             blocks = parse_parts(parts)
             if not blocks:
                 continue
+            shown.append({"info": kept, "parts": parts})
 
             if parent_id and parent_id in user_msg_ids:
                 user_turn_idx = user_msg_ids[parent_id]
@@ -103,22 +110,31 @@ def parse_doc(doc: dict) -> Session:
             turns.append(turn)
 
     session.turns = turns
+    session.raw = dump_doc(doc, shown)
     return session
 
 
-def parse_v2_messages(messages: list[dict]) -> list[Turn]:
+def dump_doc(doc: dict, messages: list[dict]) -> bytes:
+    return dump_record({"info": pick(doc.get("info", {}), "id", "version"), "messages": messages})
+
+
+def parse_v2_messages(messages: list[dict]) -> tuple[list[Turn], list[dict]]:
+    """Return the turns, and the messages they came from."""
     turns: list[Turn] = []
+    shown: list[dict] = []
     for msg in messages:
         msg_type = msg.get("type")
         time_info = msg.get("time", {})
         timestamp = parse_millis(time_info.get("created"))
 
         if msg_type == "user":
+            shown.append(msg)
             text = msg.get("text")
             blocks = [Block(kind="text", text=text)] if text else []
             turns.append(Turn(index=len(turns), role="user", timestamp=timestamp, blocks=blocks))
 
         elif msg_type == "shell":
+            shown.append(msg)
             blocks = [Block(kind="text", text=format_shell(msg))]
             turns.append(Turn(index=len(turns), role="user", timestamp=timestamp, blocks=blocks))
 
@@ -126,6 +142,7 @@ def parse_v2_messages(messages: list[dict]) -> list[Turn]:
             blocks = parse_v2_content(msg.get("content", []))
             if not blocks:
                 continue
+            shown.append(msg)
             model = msg.get("model", {}).get("id")
             completed = parse_millis(time_info.get("completed"))
             last = turns[-1] if turns else None
@@ -147,7 +164,7 @@ def parse_v2_messages(messages: list[dict]) -> list[Turn]:
 
         elif msg_type not in V2_SKIPPED_MESSAGE_TYPES:
             logger.warning("skipping unknown message type %r", msg_type)
-    return turns
+    return turns, shown
 
 
 def parse_v2_content(content: list[dict]) -> list[Block]:

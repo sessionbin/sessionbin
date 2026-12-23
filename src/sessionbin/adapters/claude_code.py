@@ -2,7 +2,14 @@ import json
 import logging
 import re
 
-from sessionbin.adapters.common import attach_results, find_call_turn, parse_timestamp, strip_ansi
+from sessionbin.adapters.common import (
+    attach_results,
+    dump_record,
+    find_call_turn,
+    join_records,
+    parse_timestamp,
+    strip_ansi,
+)
 from sessionbin.schema.types import Block, Session, Turn
 
 ADAPTER_VERSION = 3
@@ -16,6 +23,7 @@ _LOCAL_STDOUT_RE = re.compile(r"<local-command-stdout>(.*)</local-command-stdout
 def parse(raw: bytes) -> Session:
     session = Session(harness="claude-code")
     turns: list[Turn] = []
+    shown: list[bytes] = []
 
     for lineno, line in enumerate(raw.splitlines(), start=1):
         line = line.strip()
@@ -70,6 +78,10 @@ def parse(raw: bytes) -> Session:
             if content is None:
                 continue
 
+        # A second copy of the result, which for an edit includes the whole file as it was.
+        if obj.pop("toolUseResult", None) is not None:
+            line = dump_record(obj)
+        shown.append(line)
         blocks = parse_content(content, lineno)
 
         if call_turn := find_call_turn(turns, blocks):
@@ -86,6 +98,7 @@ def parse(raw: bytes) -> Session:
         turns.append(turn)
 
     session.turns = turns
+    session.raw = join_records(shown)
     return session
 
 

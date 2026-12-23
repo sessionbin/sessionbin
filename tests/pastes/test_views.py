@@ -1,10 +1,12 @@
 import gzip
+import json
 from datetime import UTC, datetime
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
+from sessionbin.adapters import parse
 from sessionbin.pastes.models import Paste
 from sessionbin.pastes.services import create_paste_from_upload, delete_paste
 from sessionbin.pastes.views import build_og_description, session_stats
@@ -153,10 +155,10 @@ class TestRawPaste:
         assert resp["X-Robots-Tag"] == "noindex"
         assert "max-age=86400" in resp["Cache-Control"]
 
-    def test_content_matches_original(self, client, fixture_bytes):
+    def test_content_is_the_shown_records(self, client, fixture_bytes):
         paste, _ = create_paste_from_upload(raw=fixture_bytes, uploader_ip=None)
         resp = client.get(f"/raw/{paste.slug}.jsonl")
-        assert gzip.decompress(resp.content) == fixture_bytes
+        assert gzip.decompress(resp.content) == parse(fixture_bytes)[0].raw
 
     def test_nonexistent_slug_returns_404(self, client):
         resp = client.get("/raw/nonexistent.jsonl")
@@ -481,3 +483,13 @@ class TestHeadRequests:
         paste, _ = create_paste_from_upload(raw=fixture_bytes, uploader_ip=None)
         assert client.head(paste.url).status_code == 200
         assert client.head(f"/raw/{paste.slug}.jsonl").status_code == 200
+
+
+@pytest.mark.django_db
+def test_raw_download_leaves_out_what_the_page_hides(client):
+    hidden = {"type": "attachment", "attachment": {"content": "# CLAUDE.md"}}
+    shown = {"type": "user", "message": {"role": "user", "content": "hello"}}
+    upload = f"{json.dumps(hidden)}\n{json.dumps(shown)}\n".encode()
+    slug = client.post("/api/upload", {"file": as_upload(upload)}).json()["slug"]
+    raw = gzip.decompress(client.get(f"/raw/{slug}.jsonl").content)
+    assert raw == f"{json.dumps(shown)}\n".encode()

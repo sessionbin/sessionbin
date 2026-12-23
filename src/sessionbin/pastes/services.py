@@ -82,7 +82,7 @@ def create_paste_from_upload(
     )
 
     storage = get_storage()
-    storage.write_raw(paste.slug, redacted)
+    storage.write_raw(paste.slug, session.raw)
     storage.write_fragment(paste.slug, html)
     try:
         paste.save()

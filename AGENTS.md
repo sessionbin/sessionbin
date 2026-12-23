@@ -26,8 +26,8 @@ settings module to build its plugin) with errors that do not obviously point at 
 
 ## Architecture
 
-Data flow: raw bytes → redact → adapter → `Session` → render → store fragment. The stored
-fragment is embedded in the page shell at serve time.
+Data flow: raw bytes → redact → adapter → `Session` → render → store fragment and `Session.raw`.
+The stored fragment is embedded in the page shell at serve time.
 
 ### Invariants
 
@@ -36,6 +36,10 @@ fragment is embedded in the page shell at serve time.
   this.
 - **Adapters emit the internal schema, never harness-native shapes.** The renderer must
   never branch on harness. If an adapter cannot represent something, add a schema field.
+- **The stored raw file holds only the records behind the page.** An adapter adds a record to
+  `Session.raw` when it makes a turn from it, or cuts it down to the fields it reads. Anything
+  else, such as CLAUDE.md or a system prompt, is dropped at upload and cannot be recovered, so
+  supporting a new record type never reaches pastes that already exist.
 - **The renderer produces fragments, not pages.** Storage and DB writes belong to the
   service layer.
 - **Slugs are the user-facing identity.** Two uploads of the same bytes produce two

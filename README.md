@@ -11,7 +11,9 @@ Currently supported: Claude Code, Codex, OpenCode, and Pi. Planned: Antigravity 
 ## How it works
 
 1. Upload a raw session file (via web UI or API).
-2. The server redacts secrets, parses the session, renders it to HTML, and stores it.
+2. The server redacts secrets, parses the session, renders it to HTML, and stores it. Records
+   the page does not show, such as `CLAUDE.md` and system prompts, are dropped before
+   storing, so they are not in the raw download either.
 3. You get a share URL and a delete token.
 4. Anyone with the URL sees the rendered transcript. Only you (with the token) can delete it.
 

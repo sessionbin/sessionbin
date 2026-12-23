@@ -1,7 +1,15 @@
 import json
 import logging
 
-from sessionbin.adapters.common import attach_results, find_call_turn, parse_timestamp, strip_ansi
+from sessionbin.adapters.common import (
+    attach_results,
+    dump_record,
+    find_call_turn,
+    join_records,
+    parse_timestamp,
+    pick,
+    strip_ansi,
+)
 from sessionbin.schema.types import Block, Role, Session, Turn
 
 ADAPTER_VERSION = 2
@@ -17,7 +25,6 @@ INJECTED_USER_PREFIXES = (
 
 SKIPPED_LINE_TYPES = frozenset(
     {
-        "session_meta",
         "event_msg",
         "world_state",
         "compacted",
@@ -30,6 +37,7 @@ SKIPPED_LINE_TYPES = frozenset(
 def parse(raw: bytes) -> Session:
     session = Session(harness="codex")
     turns: list[Turn] = []
+    shown: list[bytes] = []
     # Codex records the model on its own line rather than on each response item, so the
     # most recent turn_context is what generated the turns that follow it.
     current_model: str | None = None
@@ -50,9 +58,17 @@ def parse(raw: bytes) -> Session:
             logger.warning("skipping line %d without a payload", lineno)
             continue
 
+        # Both carry instructions, so only what detection and this loop read is kept.
+        if line_type == "session_meta":
+            kept = pick(payload, "id", "timestamp", "cli_version")
+            shown.append(dump_record({**pick(obj, "timestamp", "type"), "payload": kept}))
+            continue
+
         if line_type == "turn_context":
             if payload.get("model"):
                 current_model = payload["model"]
+                kept = pick(payload, "model")
+                shown.append(dump_record({**pick(obj, "timestamp", "type"), "payload": kept}))
             continue
 
         if line_type != "response_item":
@@ -63,6 +79,7 @@ def parse(raw: bytes) -> Session:
         parsed = parse_item(payload, lineno)
         if parsed is None:
             continue
+        shown.append(line)
         role, blocks = parsed
         if call_turn := find_call_turn(turns, blocks):
             attach_results(call_turn, blocks)
@@ -78,6 +95,7 @@ def parse(raw: bytes) -> Session:
         )
 
     session.turns = turns
+    session.raw = join_records(shown)
     return session
 
 

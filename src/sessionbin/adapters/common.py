@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import datetime
 
@@ -48,6 +49,20 @@ def attach_results(turn: Turn, results: list[Block]) -> None:
             at += 1
         result.tool_name = turn.blocks[call].tool_name
         turn.blocks.insert(at, result)
+
+
+def join_records(records: list[bytes]) -> bytes:
+    return b"".join(record + b"\n" for record in records)
+
+
+def pick(source: dict, *keys: str) -> dict:
+    return {key: source[key] for key in keys if key in source}
+
+
+def dump_record(record: dict) -> bytes:
+    """Serialize a record that was cut down to the fields its adapter reads."""
+    # A lone surrogate in the upload would not encode otherwise, and json.loads takes it back.
+    return json.dumps(record, ensure_ascii=False).encode(errors="surrogatepass")
 
 
 def parse_timestamp(raw: str | None) -> datetime | None:

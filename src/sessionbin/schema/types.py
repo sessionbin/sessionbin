@@ -38,6 +38,10 @@ class Turn:
 class Session:
     harness: str
     turns: list[Turn] = field(default_factory=list)
+    # The upload cut down to the records behind `turns`, which is what gets stored and offered
+    # for download. Harnesses also log what the page never shows, such as CLAUDE.md and system
+    # prompts, and nobody reading the page would know to look for it.
+    raw: bytes = field(default=b"", repr=False)
 
     @property
     def models(self) -> list[str]:
