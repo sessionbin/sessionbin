@@ -6,13 +6,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import cache_control
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 from ninja.throttling import AnonRateThrottle
 
 from sessionbin.pastes.forms import UploadForm
 from sessionbin.pastes.models import Paste, hash_token
 from sessionbin.pastes.services import (
     FutureTimestampError,
+    NotASessionError,
     create_paste_from_upload,
     delete_paste,
 )
@@ -29,6 +30,11 @@ RATE_LIMITED_MESSAGE = "Too many uploads from your address. Please wait a minute
 FUTURE_TIMESTAMP_MESSAGE = (
     "This session is dated after the time of upload, so nothing was stored. "
     "Check the clock on the computer that recorded it."
+)
+
+NOT_A_SESSION_MESSAGE = (
+    "This file has no conversation turns, so nothing was stored. "
+    "Upload a session file from one of the supported harnesses."
 )
 
 upload_throttle = AnonRateThrottle(settings.SESSIONBIN["UPLOAD_RATE"])
@@ -58,7 +64,7 @@ def build_og_description(paste: Paste) -> str:
     return desc
 
 
-@require_GET
+@require_safe
 @cache_control(public=True, max_age=86400)
 def view_paste(request, slug: str):
     paste = get_object_or_404(Paste, slug=slug)
@@ -85,7 +91,7 @@ def view_paste(request, slug: str):
     return response
 
 
-@require_GET
+@require_safe
 @cache_control(public=True, max_age=86400)
 def raw_paste(request, slug: str):
     paste = get_object_or_404(Paste, slug=slug)
@@ -103,7 +109,7 @@ def raw_paste(request, slug: str):
     return response
 
 
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["GET", "HEAD", "POST"])
 def upload_view(request):
     form = UploadForm(request.POST or None, request.FILES or None)
     status = 200
@@ -124,6 +130,9 @@ def upload_view(request):
             except FutureTimestampError:
                 logger.warning("rejected an upload dated in the future")
                 form.add_error(None, FUTURE_TIMESTAMP_MESSAGE)
+            except NotASessionError:
+                logger.warning("rejected an upload that is not a session")
+                form.add_error(None, NOT_A_SESSION_MESSAGE)
             else:
                 return redirect(f"{paste.url}manage/?token={delete_token}")
     return render(request, "pastes/landing.html", {"form": form}, status=status)

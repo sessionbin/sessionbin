@@ -1,4 +1,5 @@
 import hashlib
+import logging
 from datetime import timedelta
 
 from django.utils import timezone
@@ -11,6 +12,8 @@ from sessionbin.schema.types import Session
 from sessionbin.security.redact import redact_secrets
 from sessionbin.storage.factory import get_storage
 
+logger = logging.getLogger(__name__)
+
 # Room for the uploader's clock to run ahead. Hand-written spam sessions have been dated
 # four to sixteen minutes past their own upload.
 FUTURE_TOLERANCE = timedelta(minutes=2)
@@ -18,6 +21,27 @@ FUTURE_TOLERANCE = timedelta(minutes=2)
 
 class FutureTimestampError(ValueError):
     pass
+
+
+class NotASessionError(ValueError):
+    pass
+
+
+def parse_session(raw: bytes, harness: str | None) -> tuple[Session, int]:
+    """Parse an upload, refusing a file that is not a session at all.
+
+    Auto-detection falls back to Claude Code, whose adapter skips lines it cannot read, so
+    any text file would otherwise be stored and served as an empty transcript.
+    """
+    try:
+        session, adapter_version = adapter_parse(raw, harness=harness)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        # With the traceback, because a real session can land here through an adapter bug.
+        logger.exception("adapter could not parse an upload")
+        raise NotASessionError from exc
+    if not session.turns:
+        raise NotASessionError
+    return session, adapter_version
 
 
 def check_not_future(session: Session) -> None:
@@ -39,7 +63,7 @@ def create_paste_from_upload(
     harness: str | None = None,
 ) -> tuple[Paste, str]:
     redacted = redact_secrets(raw)
-    session, adapter_version = adapter_parse(redacted, harness=harness)
+    session, adapter_version = parse_session(redacted, harness)
     check_not_future(session)
     html = render(session)
 

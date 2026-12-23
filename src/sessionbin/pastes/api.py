@@ -12,6 +12,7 @@ from sessionbin.adapters import ADAPTERS
 from sessionbin.pastes.models import Paste, hash_token
 from sessionbin.pastes.services import (
     FutureTimestampError,
+    NotASessionError,
     create_paste_from_upload,
     delete_paste,
 )
@@ -24,6 +25,8 @@ router = Router()
 FUTURE_TIMESTAMP_MESSAGE = (
     "session is dated after the upload; check the clock of the machine that recorded it"
 )
+
+NOT_A_SESSION_MESSAGE = "no turns found; this is not a session file from a supported harness"
 
 
 @router.post("/upload", throttle=[AnonRateThrottle(settings.SESSIONBIN["UPLOAD_RATE"])])
@@ -56,6 +59,9 @@ def upload(
     except FutureTimestampError:
         logger.warning("rejected an upload dated in the future")
         return JsonResponse({"error": FUTURE_TIMESTAMP_MESSAGE}, status=400)
+    except NotASessionError:
+        logger.warning("rejected an upload that is not a session")
+        return JsonResponse({"error": NOT_A_SESSION_MESSAGE}, status=400)
     return {
         "slug": paste.slug,
         "url": request.build_absolute_uri(paste.url),

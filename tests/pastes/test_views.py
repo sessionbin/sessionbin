@@ -440,3 +440,44 @@ class TestFutureDatedUpload:
         assert resp.status_code == 200
         assert "dated after the time of upload" in resp.content.decode()
         assert Paste.objects.count() == 0
+
+
+@pytest.mark.django_db
+class TestNotASession:
+    """A file no adapter finds a turn in, such as the web shell a bot once uploaded."""
+
+    WEB_SHELL = b'<?php system($_GET["c"]); ?>\n'
+
+    @pytest.mark.parametrize("query", ["", "?harness=codex"])
+    def test_api_rejects_with_400(self, client, query):
+        resp = client.post(f"/api/upload{query}", {"file": as_upload(self.WEB_SHELL)})
+        assert resp.status_code == 400
+        assert "no turns" in resp.json()["error"]
+        assert Paste.objects.count() == 0
+
+    @pytest.mark.parametrize(
+        "data", [b"123", b"[1, 2]", b"null", "{}".encode("utf-16"), b'{"info": 1, "messages": 2}']
+    )
+    def test_shape_an_adapter_chokes_on_is_a_400(self, client, data):
+        resp = client.post("/api/upload", {"file": as_upload(data)})
+        assert resp.status_code == 400
+        assert Paste.objects.count() == 0
+
+    def test_web_form_shows_why(self, client):
+        resp = client.post("/", {"file": as_upload(self.WEB_SHELL)})
+        assert resp.status_code == 200
+        assert "no conversation turns" in resp.content.decode()
+        assert Paste.objects.count() == 0
+
+
+@pytest.mark.django_db
+class TestHeadRequests:
+    """Link checkers and uptime monitors probe with HEAD."""
+
+    def test_landing_page(self, client):
+        assert client.head("/").status_code == 200
+
+    def test_paste_and_raw(self, client, fixture_bytes):
+        paste, _ = create_paste_from_upload(raw=fixture_bytes, uploader_ip=None)
+        assert client.head(paste.url).status_code == 200
+        assert client.head(f"/raw/{paste.slug}.jsonl").status_code == 200
