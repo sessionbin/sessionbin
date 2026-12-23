@@ -23,6 +23,6 @@ jobs:
           dnf clean all
           gitleaks version
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - run: tox run

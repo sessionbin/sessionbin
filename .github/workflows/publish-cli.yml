@@ -23,7 +23,7 @@ jobs:
             python3 python3.13 python-unversioned-command gitleaks tox uv git
           dnf clean all
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - run: tox run
 
@@ -40,10 +40,10 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v7
 
       # The CLI is its own uv project under cli/; the repo root is the backend.
       - name: Build sdist and wheel
