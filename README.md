@@ -6,7 +6,7 @@ Upload a session file, get a shareable URL, and anyone with the link can view th
 Anonymous upload, delete-by-token.
 No accounts, no dashboards.
 
-Currently supported: Claude Code, Codex, OpenCode, and Pi. Future transcript support for: Gemini CLI.
+Currently supported: Claude Code, Codex, OpenCode, and Pi. Planned: Antigravity CLI ([#14](https://github.com/sessionbin/sessionbin/issues/14)).
 
 ## How it works
 
