@@ -4,7 +4,7 @@
 #   podman build -t sessionbin -f deploy/Containerfile .
 FROM quay.io/fedora/fedora:44
 
-RUN dnf install -y --setopt=install_weak_deps=False python3 gitleaks sqlite \
+RUN dnf install -y --setopt=install_weak_deps=False python3.14 gitleaks sqlite \
     && dnf clean all
 
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -12,8 +12,10 @@ ENV PATH="/root/.local/bin:${PATH}"
 
 WORKDIR /app
 
-# Enforce use of system Python
-ENV UV_PYTHON_DOWNLOADS=never
+# Enforce use of system Python, at the version the tests run on. Fedora's own default moves
+# with the base image.
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_PYTHON=3.14
 
 COPY pyproject.toml uv.lock README.md ./
 COPY src/ src/
